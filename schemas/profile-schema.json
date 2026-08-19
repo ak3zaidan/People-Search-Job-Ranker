@@ -1,0 +1,498 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "job_ranker/schemas/profile-schema.json",
+  "title": "RankerProfile",
+  "description": "Canonical candidate profile consumed by the job ranker. Produced by three adapters (Renidly/LinkedIn, LLM synthesis, Firestore user) and rendered to model input by a single function, format.render_profile_text(). Deliberately PII-free: no name, email, phone, photo or profile URL \u2014 these carry no relevance signal and are a bias vector in a hiring context. Field names and value vocabularies are aligned with schemas/canonical/user-schema.json and schemas/canonical/experience-schema.json so profile_from_firestore() is a pure rename, never an inference.",
+  "type": "object",
+  "required": [
+    "profile_id",
+    "source",
+    "identity",
+    "location",
+    "objective",
+    "eligibility",
+    "skills",
+    "experiences"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "description": "Opaque synthetic id. For LinkedIn-derived profiles this is a salted hash of the source record id \u2014 never the LinkedIn public identifier, so the corpus cannot be re-identified."
+    },
+    "source": {
+      "enum": [
+        "linkedin",
+        "linkedin_stub",
+        "synthetic",
+        "firestore"
+      ],
+      "description": "Provenance. 'linkedin' = hydrated + LLM-normalized; 'linkedin_stub' = search stub only, structurally sparse; 'synthetic' = LLM-generated; 'firestore' = a live user at serving time. Used to stratify splits and to slice eval, because stub profiles are expected to score differently."
+    },
+    "source_meta": {
+      "type": "object",
+      "description": "Generation bookkeeping. Never rendered into model input.",
+      "additionalProperties": false,
+      "properties": {
+        "fetched_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "llm_model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Model that normalized or synthesized this profile. Null for no-LLM stub conversion."
+        },
+        "seed_job_id": {
+          "type": "string",
+          "description": "For synthetic profiles: the real job posting whose (title, location, level) seeded generation. See DESIGN.md 4.4."
+        },
+        "inferred_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Fields the LLM inferred rather than read from source (typically desired_salary_usd, career_interests, seniority). Lets eval slice on inference-heavy profiles."
+        },
+        "cohort": {
+          "type": "string",
+          "description": "For synthetic profiles: which edge-case cohort the seed targeted (career_changer, sparse_profile, visa_constrained, ...). Lets eval slice per cohort."
+        },
+        "seed_role": {
+          "type": "string",
+          "description": "For synthetic profiles: the seeded target role."
+        },
+        "search_keyword": {
+          "type": "string",
+          "description": "For linkedin/linkedin_stub: the taxonomy keyword that surfaced this profile."
+        },
+        "search_sector": {
+          "type": "string",
+          "description": "For linkedin/linkedin_stub: the keyword's sector. Provenance, not a claim about the person."
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "seniority",
+        "job_family",
+        "years_experience"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seniority": {
+          "enum": [
+            "intern",
+            "entry",
+            "junior",
+            "mid",
+            "senior",
+            "staff",
+            "principal",
+            "manager",
+            "director",
+            "executive"
+          ],
+          "description": "Current level. Inferred from titles and tenure when not stated."
+        },
+        "job_family": {
+          "type": "string",
+          "description": "Coarse discipline, snake_case (software_engineering, data_science, product_management, design, sales, marketing, finance, operations, hardware_engineering, research, legal, healthcare, education, other). Kept coarse on purpose: it is a stratification key for sampling and eval, not a model input."
+        },
+        "years_experience": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "Total professional years. Computed from experiences[] date spans (excluding internships) rather than trusted from prose. Mirrors user-schema experience_years."
+        },
+        "is_student": {
+          "type": "boolean",
+          "default": false
+        },
+        "is_career_changer": {
+          "type": "boolean",
+          "default": false,
+          "description": "True when career_interests sit in a different job_family than the most recent experience. One of the hard cases the ranker must handle; see DESIGN.md 4.4."
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "country"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "country": {
+          "type": "string"
+        },
+        "open_to_remote": {
+          "type": "boolean",
+          "default": true
+        },
+        "open_to_relocation": {
+          "type": "boolean",
+          "default": false
+        },
+        "preferred_locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "description": "Free-text targets beyond the home city, e.g. ['New York, NY', 'Remote']."
+        }
+      }
+    },
+    "objective": {
+      "type": "object",
+      "required": [
+        "career_interests"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "career_interests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "Target job titles. Capped at 3 to match user-schema.career_interests and the retrieval query built by derive_recs_query_params()."
+        },
+        "desired_salary_usd": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "min_salary_usd": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Walk-away floor. Feeds the salary_ratio GBDT feature."
+        },
+        "employment_types": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "full_time",
+              "part_time",
+              "contract",
+              "internship"
+            ]
+          },
+          "default": [
+            "full_time"
+          ]
+        },
+        "target_company_tags": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "S&P 500",
+              "Fortune 100",
+              "Unicorn",
+              "FAANG",
+              "Frontier AI",
+              "Startup",
+              "YC"
+            ]
+          },
+          "description": "Company-type preference. Vocabulary sampled from the live jobs collection's company_tags so the two are directly comparable; keep in sync with features.COMPANY_TAGS."
+        },
+        "open_to_internships": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "eligibility": {
+      "type": "object",
+      "required": [
+        "work_authorization_countries",
+        "sponsorship_needed"
+      ],
+      "additionalProperties": false,
+      "description": "Hard gates. A job the candidate cannot legally take is graded 0 regardless of fit, so these must never be missing \u2014 sample them rather than leave them null (DESIGN.md 4.3).",
+      "properties": {
+        "work_authorization_countries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Countries where the candidate can work without sponsorship."
+        },
+        "sponsorship_needed": {
+          "type": "boolean"
+        },
+        "legal_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Free text, mirrors user-schema.legal_status (citizen, permanent_resident, student_visa, work_visa, \u2026)."
+        },
+        "security_clearance": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "skills": {
+      "type": "object",
+      "required": [
+        "primary"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "maxItems": 15,
+          "description": "Core competencies, strongest first. Feeds the skill_overlap feature. MAY be empty for source='linkedin_stub': a sparse profile genuinely lists none, and fabricating one would teach the model that every candidate has skills."
+        },
+        "secondary": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Spoken languages, mirrors user-schema.languages."
+        }
+      }
+    },
+    "experiences": {
+      "type": "array",
+      "description": "Reverse-chronological. Field names mirror schemas/canonical/experience-schema.json.",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "company",
+          "start_date"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "company_industry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "company_size": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "1-10",
+              "11-50",
+              "51-200",
+              "201-1000",
+              "1001-5000",
+              "5000+",
+              null
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "description": "YYYY-MM or YYYY."
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when current."
+          },
+          "is_current": {
+            "type": "boolean",
+            "default": false
+          },
+          "is_internship": {
+            "type": "boolean",
+            "default": false
+          },
+          "is_remote": {
+            "type": "boolean",
+            "default": false
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 400,
+            "description": "1-2 sentences on scope and technologies. Capped because the renderer budgets ~768 tokens for the whole profile."
+          }
+        }
+      }
+    },
+    "educations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "school"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "school": {
+            "type": "string"
+          },
+          "degree": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "BS, BA, MS, MBA, PhD, Bootcamp, \u2026"
+          },
+          "field_of_study": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_year": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "end_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Future year is legitimate and marks a current student."
+          },
+          "gpa": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "certifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "technologies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "bio": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 600,
+      "description": "Professional summary in the candidate's voice. From the LinkedIn 'about'/headline where available. Must not contain a name."
+    }
+  }
+}

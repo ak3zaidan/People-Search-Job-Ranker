@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Actify user document (standard corpus format)",
+  "description": "The one profile shape the corpus stores. Matches user_ex.json exactly. Generated profiles are converted into this document by data/app_format.py before anything is written; nothing else is persisted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["user", "work_location_preferences", "experience", "education", "projects", "awards", "certifications", "publications"],
+  "properties": {
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["age", "ethnicity", "legal_status", "sponsorship_needed", "city", "state", "country", "desired_salary", "experience_years", "skills", "languages", "bio", "career_interests"],
+      "properties": {
+        "age": {"type": "integer", "minimum": 18, "maximum": 80,
+                "description": "Derived deterministically from earliest education/experience year; never generated."},
+        "ethnicity": {"enum": ["White", "Hispanic/Latino", "Black", "Asian", "Middle Eastern", "Native American", "Other"],
+                      "description": "Sampled from a census-like distribution seeded by profile_id; never inferred."},
+        "legal_status": {"enum": ["Citizen", "Permanent Resident", "Work Visa", "Student Visa"]},
+        "sponsorship_needed": {"type": "boolean"},
+        "city": {"type": ["string", "null"]},
+        "state": {"type": ["string", "null"], "description": "2-letter code for US states."},
+        "country": {"type": ["string", "null"], "description": "ISO2 code."},
+        "desired_salary": {"type": ["integer", "null"], "minimum": 10000, "maximum": 2000000},
+        "experience_years": {"type": "integer", "minimum": 0, "maximum": 60,
+                             "description": "Computed from experience date spans, rounded; never the model's arithmetic."},
+        "skills": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 40},
+        "languages": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
+        "bio": {"type": ["string", "null"], "maxLength": 700},
+        "career_interests": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3}
+      }
+    },
+    "work_location_preferences": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["type", "display"],
+        "properties": {
+          "type": {"enum": ["remote", "country", "state", "city"]},
+          "display": {"type": "string"},
+          "country_code": {"type": ["string", "null"]},
+          "country": {"type": ["string", "null"]},
+          "state": {"type": ["string", "null"]},
+          "city": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "experience": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["company", "title", "start_date", "end_date", "description", "state", "city", "country", "is_internship"],
+        "properties": {
+          "company": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "start_date": {"type": ["string", "null"], "pattern": "^(0[1-9]|1[0-2])/(19|20)\\d{2}$"},
+          "end_date": {"type": ["string", "null"], "pattern": "^(0[1-9]|1[0-2])/(19|20)\\d{2}$",
+                       "description": "null means current role."},
+          "description": {"type": ["string", "null"], "maxLength": 500},
+          "state": {"type": ["string", "null"]},
+          "city": {"type": ["string", "null"]},
+          "country": {"type": ["string", "null"]},
+          "is_internship": {"type": "boolean"}
+        }
+      }
+    },
+    "education": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["school", "degree", "field_of_study", "start_date", "end_date", "is_current", "gpa", "description"],
+        "properties": {
+          "school": {"type": "string"},
+          "degree": {"type": ["string", "null"]},
+          "field_of_study": {"type": ["string", "null"]},
+          "start_date": {"type": ["string", "null"], "pattern": "^(0[1-9]|1[0-2])/(19|20)\\d{2}$"},
+          "end_date": {"type": ["string", "null"], "pattern": "^(0[1-9]|1[0-2])/(19|20)\\d{2}$"},
+          "is_current": {"type": "boolean"},
+          "gpa": {"type": ["number", "null"], "minimum": 0, "maximum": 5},
+          "description": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description", "start_date", "end_date"],
+        "properties": {
+          "name": {"type": "string"},
+          "description": {"type": ["string", "null"], "maxLength": 500},
+          "start_date": {"type": ["string", "null"]},
+          "end_date": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "awards": {"type": "array", "maxItems": 0,
+               "description": "No source data; always empty."},
+    "certifications": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description", "date"],
+        "properties": {
+          "name": {"type": "string"},
+          "description": {"type": ["string", "null"]},
+          "date": {"type": ["string", "null"], "pattern": "^(0[1-9]|1[0-2])/(19|20)\\d{2}$"}
+        }
+      }
+    },
+    "publications": {"type": "array", "maxItems": 0,
+                     "description": "No source data; always empty."}
+  }
+}
