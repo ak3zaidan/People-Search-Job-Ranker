@@ -147,6 +147,11 @@ checkpoints the best-val model, so interrupting early keeps the best so far.
    free-text bio — those are excluded from the prompt by a whitelist renderer with an
    automated leak check.
 
+<img width="1416" height="250" alt="Screenshot 2026-08-19 at 12 22 43 PM" src="https://github.com/user-attachments/assets/ca933ed9-4c13-4796-869d-1c467feee3ec" />
+<img width="858" height="480" alt="Screenshot 2026-08-19 at 12 23 16 PM" src="https://github.com/user-attachments/assets/700f6f9f-3d88-4d03-a826-80b06ee5c73e" />
+<img width="849" height="478" alt="Screenshot 2026-08-19 at 12 23 37 PM" src="https://github.com/user-attachments/assets/3ea646c3-b5f6-4e88-8897-1044ab81efd8" />
+
+
 ## Honest limitations
 
 - **Labels are model opinions, not ground truth.** One judge, one rubric, one call per
