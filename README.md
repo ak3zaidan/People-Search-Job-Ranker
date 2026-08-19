@@ -9,11 +9,31 @@ arbitrary. This model reads the seeker and the posting **together** in one encod
 it can notice that "5+ years required" conflicts with two years of experience, or that a
 "Casting Director" search should not surface die-casting engineers.
 
-| | |
-|---|---|
-| 🤗 **Model** | [akzaidan/People2JobRanker](https://huggingface.co/akzaidan/People2JobRanker) |
-| 🤗 **Dataset** | [akzaidan/Profile-Jobs-Ranked](https://huggingface.co/datasets/akzaidan/Profile-Jobs-Ranked) — 6M LLM-graded (profile, job) pairs |
-| **License** | MIT |
+<p align="center">
+  <a href="https://huggingface.co/akzaidan/People2JobRanker">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/datasets/huggingface/badges/resolve/main/model-on-hf-lg-dark.svg">
+      <img alt="Model on Hugging Face" src="https://huggingface.co/datasets/huggingface/badges/resolve/main/model-on-hf-lg.svg">
+    </picture>
+  </a>
+  &nbsp;
+  <a href="https://huggingface.co/datasets/akzaidan/Profile-Jobs-Ranked">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/datasets/huggingface/badges/resolve/main/dataset-on-hf-lg-dark.svg">
+      <img alt="Dataset on Hugging Face" src="https://huggingface.co/datasets/huggingface/badges/resolve/main/dataset-on-hf-lg.svg">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square"></a>
+  <a href="https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base"><img alt="base model" src="https://img.shields.io/badge/base-ModernBERT-8A2BE2?style=flat-square"></a>
+  <img alt="NDCG@10" src="https://img.shields.io/badge/test%20NDCG%4010-0.746-success?style=flat-square">
+  <img alt="training pairs" src="https://img.shields.io/badge/graded%20pairs-6M-orange?style=flat-square">
+</p>
+
+**Model:** [akzaidan/People2JobRanker](https://huggingface.co/akzaidan/People2JobRanker) ·
+**Dataset:** [akzaidan/Profile-Jobs-Ranked](https://huggingface.co/datasets/akzaidan/Profile-Jobs-Ranked) — 6M LLM-graded (profile, job) pairs
 
 ## Results
 
@@ -143,8 +163,3 @@ checkpoints the best-val model, so interrupting early keeps the best so far.
   of qualification fit — degrees, licences, certifications — matters most.
 - US market, August 2026 snapshot, synthetic seekers. Validate on real interaction data
   before trusting any of these numbers in production.
-
-## License
-
-MIT — see [LICENSE](LICENSE). The dataset is MIT as well; job posting text within it comes
-from public listings.
