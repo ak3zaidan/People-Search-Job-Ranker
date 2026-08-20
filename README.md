@@ -152,7 +152,7 @@ checkpoints the best-val model, so interrupting early keeps the best so far.
 <img width="849" height="478" alt="Screenshot 2026-08-19 at 12 23 37 PM" src="https://github.com/user-attachments/assets/3ea646c3-b5f6-4e88-8897-1044ab81efd8" />
 
 
-## Honest limitations
+## limitations
 
 - **Labels are model opinions, not ground truth.** One judge, one rubric, one call per
   list, no human validation. Judge biases transfer directly into the model — and into the
